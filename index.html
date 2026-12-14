@@ -218,6 +218,13 @@ mark{background:var(--acc3);color:inherit;border-radius:3px}
 
   <!-- INSIGHT -->
   <section id="tab-insight" class="hidden">
+    <div class="card" id="quickAi" style="border-color:var(--acc2);background:linear-gradient(180deg,var(--acc3),var(--card) 70%)">
+      <h2>✨ 오늘까지 기록 분석하기</h2>
+      <p class="hint" id="qaInfo" style="margin-bottom:6px"></p>
+      <button class="btn" id="qaGo" style="width:100%;margin-top:4px">✨ Claude로 분석하기</button>
+      <div class="status" id="qaStatus"></div>
+      <p class="hint" style="margin:4px 0 0">Claude의 답을 받으면 <a href="#" id="qaJump" style="color:var(--acc);font-weight:700">여기를 눌러</a> 붙여넣고 저장하세요. 히스토리에 쌓여요.</p>
+    </div>
     <div class="card" id="exportCard" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px">
       <div><h2 style="margin:0">공유용 리포트</h2><div class="hint" style="margin:2px 0 0" id="exportStatus">오늘까지의 기록과 분석을 HTML 파일 하나로</div></div>
       <button class="btn" id="exportBtn" style="margin:0;white-space:nowrap">⬆ 공유·저장</button>
@@ -320,7 +327,7 @@ function showTab(t){
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
   ['today','log','insight'].forEach(x=>$('#tab-'+x).classList.toggle('hidden',x!==t));
   if(t==='log') renderLog();
-  if(t==='insight') renderInsight();
+  if(t==='insight'){ renderInsight(); renderAiInfo(); }
   window.scrollTo({top:0});
 }
 
@@ -546,6 +553,7 @@ function promptRange(){
 }
 function renderAiInfo(){
   const r=promptRange();
+  $('#qaInfo').textContent = r ? `담기는 기록: ${r}` : '아직 기록이 없어요. 오늘 탭에서 목표를 먼저 적어 주세요.';
   $('#aiInfo').textContent = r ? `담기는 기록: ${r}` : '';
   if(!$('#aiPrompt').classList.contains('hidden')) $('#aiPrompt').value = buildPrompt().text;
 }
@@ -561,6 +569,26 @@ $('#aiShare').onclick = async ()=>{
   try{ await navigator.share({text}); $('#aiStatus').textContent=`${promptRange()}을 보냈어요. 공유 목록에서 Claude를 고르면 바로 붙여넣어져요.`; }
   catch(e){ if(!(e && e.name==='AbortError')) $('#aiStatus').textContent='보내기가 안 돼요. ① 기록 복사하기를 써 주세요.'; }
 };
+$('#qaGo').onclick = async ()=>{
+  const {count,text} = buildPrompt();
+  if(!count){ $('#qaStatus').textContent='먼저 목표를 기록해 주세요.'; return; }
+  const r=promptRange();
+  if(navigator.share){
+    try{ await navigator.share({text}); $('#qaStatus').textContent=`${r}을 보냈어요. Claude 답을 받으면 아래 링크로 붙여넣으세요.`; return; }
+    catch(e){ if(e && e.name==='AbortError'){ $('#qaStatus').textContent='보내기를 취소했어요.'; return; } }
+  }
+  try{
+    await navigator.clipboard.writeText(text);
+    $('#qaStatus').innerHTML=`복사했어요 ✓ ${esc(r)}<br><a href="https://claude.ai/new" target="_blank" rel="noopener" style="color:var(--acc);font-weight:700">Claude 열기 →</a> 에서 붙여넣기 하세요.`;
+  }catch(e){
+    $('#aiPrompt').value=text; $('#aiPrompt').classList.remove('hidden');
+    $('#aiCard').scrollIntoView({behavior:'smooth'}); $('#aiPrompt').focus(); $('#aiPrompt').select();
+    $('#qaStatus').textContent='자동 복사가 안 돼요. 아래 글을 길게 눌러 전체 선택 후 복사해 주세요.';
+  }
+};
+$('#qaJump').onclick = e=>{ e.preventDefault();
+  if($('#insightBody').classList.contains('hidden')){ $('#qaStatus').textContent='기록이 3일 이상 쌓이면 분석을 저장할 수 있어요.'; return; }
+  $('#aiPaste').scrollIntoView({behavior:'smooth',block:'center'}); setTimeout(()=>$('#aiPaste').focus(),400); };
 $('#aiBtn').onclick = async ()=>{
   const {count,text} = buildPrompt();
   if(!count){ $('#aiStatus').textContent='먼저 목표를 기록해 주세요.'; return; }
